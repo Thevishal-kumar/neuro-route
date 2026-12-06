@@ -412,10 +412,7 @@ export default function App() {
             </form>
 
             <div className="hidden sm:flex items-center">
-              <StatusBadge
-                status={isHealthy ? 'completed' : 'warning'}
-                labelOverride={isHealthy ? 'Services Healthy' : 'Check Health'}
-              />
+              
             </div>
 
             <button
