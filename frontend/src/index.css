@@ -1,0 +1,222 @@
+@import "tailwindcss";
+
+/* ==========================================================================
+   NeuroRoute Design System — Restrained Engineering Palette
+   ========================================================================== */
+
+:root,
+html.dark {
+  color-scheme: dark;
+
+  --bg-app: #11141B;
+  --bg-sidebar: #141821;
+  --bg-header: #11141B;
+  --bg-surface: #191E28;
+  --bg-elevated: #202633;
+  --bg-hover: #252C3B;
+  --bg-input: #141821;
+
+  --border-default: #2A303C;
+  --border-subtle: #222733;
+  --border-strong: #373F4E;
+
+  --text-primary: #E5E9F0;
+  --text-secondary: #A0A8B7;
+  --text-muted: #737D8D;
+  --text-disabled: #555E6D;
+
+  --brand-primary: #6B91E8;
+  --brand-primary-solid: #4E74CC;
+  --brand-primary-hover: #5D82D8;
+
+  --status-success: #43B581;
+  --status-warning: #D9A441;
+  --status-error: #DC666B;
+  --status-info: #6B91E8;
+}
+
+html.light {
+  color-scheme: light;
+
+  --bg-app: #F8F9FB;
+  --bg-sidebar: #F3F5F8;
+  --bg-header: #F8F9FB;
+  --bg-surface: #FFFFFF;
+  --bg-elevated: #F1F3F7;
+  --bg-hover: #E7EBF2;
+  --bg-input: #FFFFFF;
+
+  --border-default: #DCE1EA;
+  --border-subtle: #E8ECF2;
+  --border-strong: #C5CDD9;
+
+  --text-primary: #16191F;
+  --text-secondary: #4E5766;
+  --text-muted: #6C7585;
+  --text-disabled: #9BA3B0;
+
+  --brand-primary: #3B63C4;
+  --brand-primary-solid: #3B63C4;
+  --brand-primary-hover: #2F54B0;
+
+  --status-success: #228B5D;
+  --status-warning: #A67218;
+  --status-error: #C24148;
+  --status-info: #3B63C4;
+}
+
+body {
+  font-family: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+  background-color: var(--bg-app);
+  color: var(--text-primary);
+  font-size: 13.5px;
+  line-height: 1.55;
+}
+
+code, pre, .font-mono {
+  font-family: 'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+}
+
+.tabular-nums {
+  font-variant-numeric: tabular-nums;
+}
+
+*:focus-visible {
+  outline: 2px solid var(--brand-primary);
+  outline-offset: 2px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+  }
+}
+
+.nr-surface {
+  background-color: var(--bg-surface);
+  border: 1px solid var(--border-default);
+}
+
+.nr-elevated {
+  background-color: var(--bg-elevated);
+  border: 1px solid var(--border-subtle);
+}
+
+.nr-divider {
+  border-color: var(--border-subtle);
+}
+
+.nr-input {
+  background-color: var(--bg-input);
+  border: 1px solid var(--border-default);
+  color: var(--text-primary);
+  border-radius: 6px;
+  transition: border-color 140ms ease;
+}
+
+.nr-input:focus {
+  border-color: var(--brand-primary);
+  outline: none;
+}
+
+.nr-btn-primary {
+  background-color: var(--brand-primary-solid);
+  color: #FFFFFF;
+  font-weight: 500;
+  border-radius: 6px;
+  transition: background-color 140ms ease;
+}
+
+.nr-btn-primary:hover:not(:disabled) {
+  background-color: var(--brand-primary-hover);
+}
+
+.nr-btn-secondary {
+  background-color: transparent;
+  border: 1px solid var(--border-default);
+  color: var(--text-primary);
+  font-weight: 500;
+  border-radius: 6px;
+  transition: background-color 140ms ease, border-color 140ms ease;
+}
+
+.nr-btn-secondary:hover:not(:disabled) {
+  background-color: var(--bg-hover);
+  border-color: var(--border-strong);
+}
+
+/* Markdown Typography */
+.markdown-body {
+  color: var(--text-primary);
+  font-size: 0.875rem;
+  line-height: 1.65;
+}
+.markdown-body p {
+  margin-bottom: 0.75rem;
+}
+.markdown-body h1, .markdown-body h2, .markdown-body h3 {
+  color: var(--text-primary);
+  font-weight: 600;
+  margin-top: 1rem;
+  margin-bottom: 0.5rem;
+}
+.markdown-body h1 { font-size: 1.08rem; }
+.markdown-body h2 { font-size: 1rem; }
+.markdown-body h3 { font-size: 0.92rem; }
+.markdown-body ul, .markdown-body ol {
+  margin-left: 1.25rem;
+  margin-bottom: 0.75rem;
+}
+.markdown-body ul { list-style-type: disc; }
+.markdown-body ol { list-style-type: decimal; }
+.markdown-body li { margin-bottom: 0.25rem; }
+.markdown-body strong { font-weight: 600; color: var(--text-primary); }
+.markdown-body table {
+  width: 100%;
+  border-collapse: collapse;
+  margin: 0.85rem 0;
+  font-size: 0.82rem;
+  border: 1px solid var(--border-default);
+  border-radius: 6px;
+  overflow: hidden;
+  background-color: var(--bg-input);
+}
+.markdown-body th {
+  background-color: var(--bg-elevated);
+  color: var(--text-secondary);
+  font-weight: 600;
+  text-align: left;
+  padding: 0.55rem 0.75rem;
+  border-bottom: 1px solid var(--border-default);
+}
+.markdown-body td {
+  padding: 0.55rem 0.75rem;
+  border-bottom: 1px solid var(--border-subtle);
+  color: var(--text-primary);
+}
+.markdown-body tr:last-child td {
+  border-bottom: none;
+}
+.markdown-body code {
+  background-color: var(--bg-elevated);
+  color: var(--brand-primary);
+  padding: 0.12rem 0.35rem;
+  border-radius: 4px;
+  font-size: 0.84em;
+}
+.markdown-body pre {
+  background-color: var(--bg-input);
+  color: var(--text-primary);
+  border: 1px solid var(--border-default);
+  padding: 0.85rem;
+  border-radius: 6px;
+  overflow-x: auto;
+  margin-bottom: 0.75rem;
+}
+.markdown-body pre code {
+  background: transparent;
+  padding: 0;
+  color: inherit;
+}
