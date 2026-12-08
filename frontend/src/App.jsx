@@ -123,7 +123,7 @@ export default function App() {
 
   const refreshData = async () => {
     try {
-      const [ov, perf, hl, exs, ms, dec, d, re, bm, rel, cfg, comp] = await Promise.all([
+      const results = await Promise.allSettled([
         api.getOverview(),
         api.getPerformanceAnalytics(),
         api.getHealth(),
@@ -137,18 +137,19 @@ export default function App() {
         api.getConfig(),
         api.getCompliance(),
       ]);
-      setOverview(ov);
-      setPerformance(perf);
-      setHealth(hl);
-      setExecutions(exs);
-      setModelStats(ms);
-      setDecisions(dec);
-      setDocs(d);
-      setRagEvals(re);
-      setBenchmarks(bm);
-      setReliability(rel);
-      setConfig(cfg);
-      setCompliance(comp);
+      const val = (idx) => (results[idx]?.status === 'fulfilled' ? results[idx].value : undefined);
+      if (val(0) !== undefined) setOverview(val(0));
+      if (val(1) !== undefined) setPerformance(val(1));
+      if (val(2) !== undefined) setHealth(val(2));
+      if (val(3) !== undefined) setExecutions(val(3));
+      if (val(4) !== undefined) setModelStats(val(4));
+      if (val(5) !== undefined) setDecisions(val(5));
+      if (val(6) !== undefined) setDocs(val(6));
+      if (val(7) !== undefined) setRagEvals(val(7));
+      if (val(8) !== undefined) setBenchmarks(val(8));
+      if (val(9) !== undefined) setReliability(val(9));
+      if (val(10) !== undefined) setConfig(val(10));
+      if (val(11) !== undefined) setCompliance(val(11));
     } catch (e) {
       console.error('Failed to load NeuroRoute data:', e);
     } finally {
@@ -460,7 +461,14 @@ export default function App() {
               />
             )}
             {page === 'routing' && (
-              <RoutingIntelligencePage result={result} decisions={decisions} theme={theme} />
+              <RoutingIntelligencePage
+                result={result}
+                decisions={decisions}
+                executions={executions}
+                benchmarks={benchmarks}
+                onSelectExecutionDetail={(id) => api.getExecutionDetail(id)}
+                theme={theme}
+              />
             )}
             {page === 'tracing' && (
               <ApiTracingPage events={events} executions={executions} onLoadExecutionEvents={loadTraceEvents} theme={theme} />

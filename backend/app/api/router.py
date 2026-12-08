@@ -189,7 +189,18 @@ async def stream_execution_events(execution_id: str):
 async def plan_routing(req: QueryRequest):
     modality = orchestrator.multimodal_router.detect_modality(req.modality, req.image_base64, req.audio_base64)
     comp = orchestrator.complexity_estimator.estimate(req.query, modality=modality, has_documents=bool(req.document_ids))
-    plan = orchestrator.routing_engine.plan(comp, modality=modality, budget=req.budget)
+    unavailable_models = [
+        m["name"]
+        for m in get_model_registry()
+        if orchestrator.model_provider.circuit_breaker.is_open(f"groq:{m['name']}")
+    ]
+    plan = orchestrator.routing_engine.plan(
+        comp,
+        modality=modality,
+        budget=req.budget,
+        policy_preset=req.policy_preset,
+        unavailable_models=unavailable_models,
+    )
     return {"complexity": comp, "routing_plan": plan}
 
 

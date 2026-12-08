@@ -20,7 +20,7 @@ from app.services.graph_engine.dag import ExecutionDAG
 from app.services.inference.provider import GroqProviderService
 from app.services.multimodal.router import MultimodalRouter
 from app.services.retrieval.rag_engine import HybridRAGEngine
-from app.services.routing.policy_engine import AdaptiveRoutingPolicyEngine
+from app.services.routing.policy_engine import AdaptiveRoutingPolicyEngine, get_model_registry
 from app.services.tools.executor import SafeToolExecutor
 from app.services.verification.verifier import VerificationEngine
 
@@ -228,12 +228,18 @@ class NeuroRouteOrchestrator:
 
         # 3. Routing plan
         t_route = time.perf_counter()
+        unavailable_models = [
+            m["name"]
+            for m in get_model_registry()
+            if self.model_provider.circuit_breaker.is_open(f"groq:{m['name']}")
+        ]
         plan = self.routing_engine.plan(
             complexity,
             modality=modality,
             budget=budget_cfg,
             policy_preset=active_policy,
             allowed_models=allowed_models,
+            unavailable_models=unavailable_models,
         )
         await event_bus.emit(
             execution_id=execution_id,
@@ -656,6 +662,53 @@ class NeuroRouteOrchestrator:
             if n.node_id in ("rag", "tool", "multimodal", "verifier", "escalation_advanced") and n.status in ("completed", "escalated")
         ]
 
+        # Reflect runtime failures in candidate evaluations & decision breakdown
+        failed_nodes = [n for n in dag.nodes.values() if n.status == "failed"]
+        if failed_nodes:
+            failed_ids = {n.node_id for n in failed_nodes}
+            for cand in plan.candidate_evaluations:
+                if cand.decision_label == "Selected" and (
+                    (cand.category == "model" and "generator" in failed_ids)
+                    or (cand.candidate_id == "pathway_rag" and "rag" in failed_ids)
+                    or (cand.candidate_id == "pathway_tool" and "tool" in failed_ids)
+                    or (cand.candidate_id == "pathway_verifier" and "verifier" in failed_ids)
+                ):
+                    cand.decision_label = "Failed"
+                    err_txt = next((n.error_details for n in failed_nodes if n.error_details), "Execution step failed.")
+                    cand.reasons.append(f"Runtime failure: {err_txt}")
+
+        plan.decision_breakdown.extend([
+            {
+                "step": 8,
+                "stage": "Execution completed",
+                "status": exec_status,
+                "detail": (
+                    f"Executed {len(dag.nodes)} nodes ({len(failed_nodes)} failed); model={plan.selected_model}, "
+                    f"latency={total_latency_ms} ms, tokens={budget.consumed_tokens}."
+                ),
+            },
+            {
+                "step": 9,
+                "stage": "Confidence evaluated",
+                "status": "completed",
+                "detail": (
+                    f"Heuristic score={confidence.confidence_score}/100 (threshold={thresholds.accept_threshold}, "
+                    f"status={confidence.verification_status})."
+                ),
+            },
+            {
+                "step": 10,
+                "stage": "Verification and escalation",
+                "status": "escalated" if escalation_ctrl.history else ("completed" if "verifier" in dag.nodes else "skipped"),
+                "detail": (
+                    f"Escalated to {current_model} ({escalation_ctrl.history[0].previous_confidence} -> "
+                    f"{escalation_ctrl.history[0].updated_confidence})."
+                    if escalation_ctrl.history
+                    else (verification_result.get("summary") or termination_reason)
+                ),
+            },
+        ])
+
         await repository.save_execution_bundle(
             execution_doc={
                 "execution_id": execution_id,
@@ -664,6 +717,7 @@ class NeuroRouteOrchestrator:
                 "modality": modality,
                 "complexity_score": complexity.complexity_score,
                 "complexity_level": complexity.complexity_level,
+                "complexity_details": complexity.model_dump(),
                 "selected_model": current_model,
                 "routing_policy": plan.strategy,
                 "components_used": components_used,
@@ -690,6 +744,7 @@ class NeuroRouteOrchestrator:
             },
             routing_doc={
                 "execution_id": execution_id,
+                "query": sanitized_query,
                 **plan.model_dump(),
             },
             confidence_doc={

@@ -33,7 +33,8 @@ export default function ExecutionHistoryPage({
   }, [executions, sortDesc]);
 
   const totalPages = Math.max(1, Math.ceil(sorted.length / PAGE_SIZE));
-  const pageRows = sorted.slice(pageIdx * PAGE_SIZE, (pageIdx + 1) * PAGE_SIZE);
+  const safePageIdx = Math.min(pageIdx, totalPages - 1);
+  const pageRows = sorted.slice(safePageIdx * PAGE_SIZE, (safePageIdx + 1) * PAGE_SIZE);
   const activeReplayEvent = replayEvents[replayStep];
 
   return (
@@ -139,10 +140,10 @@ export default function ExecutionHistoryPage({
             </table>
           </div>
           <div className="px-4 py-2.5 border-t border-[var(--border-subtle)] flex items-center justify-between text-[12px] text-[var(--text-muted)] tabular-nums">
-            <span>Page {pageIdx + 1} of {totalPages} ({sorted.length} total)</span>
+            <span>Page {safePageIdx + 1} of {totalPages} ({sorted.length} total)</span>
             <div className="flex gap-2">
-              <button disabled={pageIdx === 0} onClick={() => setPageIdx((p) => p - 1)} className="nr-btn-secondary px-2.5 py-1 disabled:opacity-40">Prev</button>
-              <button disabled={pageIdx + 1 >= totalPages} onClick={() => setPageIdx((p) => p + 1)} className="nr-btn-secondary px-2.5 py-1 disabled:opacity-40">Next</button>
+              <button disabled={safePageIdx === 0} onClick={() => setPageIdx(Math.max(0, safePageIdx - 1))} className="nr-btn-secondary px-2.5 py-1 disabled:opacity-40">Prev</button>
+              <button disabled={safePageIdx + 1 >= totalPages} onClick={() => setPageIdx(Math.min(totalPages - 1, safePageIdx + 1))} className="nr-btn-secondary px-2.5 py-1 disabled:opacity-40">Next</button>
             </div>
           </div>
         </Card>

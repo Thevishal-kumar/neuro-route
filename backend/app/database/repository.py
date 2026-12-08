@@ -104,7 +104,9 @@ class NeuroRouteRepository:
         escalations: List[Dict[str, Any]],
         model_usage_doc: Optional[Dict[str, Any]],
     ) -> None:
-        execution_doc.setdefault("created_at", _utc_iso())
+        now_iso = _utc_iso()
+        execution_doc.setdefault("created_at", now_iso)
+        routing_doc.setdefault("timestamp", execution_doc["created_at"])
         eid = execution_doc["execution_id"]
         if self._db is not None:
             await self._db.executions.update_one(
@@ -315,8 +317,14 @@ class NeuroRouteRepository:
 
     async def list_routing_decisions(self, limit: int = 50) -> List[Dict[str, Any]]:
         if self._db is not None:
-            return await self._db.routing_decisions.find({}, {"_id": 0}).sort("timestamp", DESCENDING).limit(limit).to_list(length=limit)
-        return [v["routing"] for v in list(self._mem_graphs.values())[:limit]]
+            return (
+                await self._db.routing_decisions.find({}, {"_id": 0})
+                .sort([("timestamp", DESCENDING), ("_id", DESCENDING)])
+                .limit(limit)
+                .to_list(length=limit)
+            )
+        rows = [v["routing"] for v in self._mem_graphs.values() if v.get("routing")]
+        return list(reversed(rows))[:limit]
 
     async def save_recovery_event(self, ev: Dict[str, Any]) -> None:
         ev.setdefault("timestamp", _utc_iso())

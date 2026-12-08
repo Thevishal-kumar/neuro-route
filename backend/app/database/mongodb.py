@@ -18,22 +18,27 @@ class MongoDBManager:
 
     async def connect(self) -> None:
         settings = get_settings()
-        try:
-            self.client = AsyncMongoClient(
-                settings.mongodb_uri,
-                serverSelectionTimeoutMS=3000,
-                connectTimeoutMS=3000,
-            )
-            await self.client.admin.command("ping")
-            self.db = self.client[settings.mongodb_database]
-            await self._ensure_indexes()
-            self.connected = True
-            self.last_error = ""
-            logger.info("Connected to MongoDB database '%s'", settings.mongodb_database)
-        except PyMongoError as exc:
-            self.connected = False
-            self.last_error = str(exc)
-            logger.warning("MongoDB unavailable (%s); running with graceful fallback.", exc)
+        for attempt in range(2):
+            try:
+                self.client = AsyncMongoClient(
+                    settings.mongodb_uri,
+                    serverSelectionTimeoutMS=10000,
+                    connectTimeoutMS=10000,
+                )
+                await self.client.admin.command("ping")
+                self.db = self.client[settings.mongodb_database]
+                await self._ensure_indexes()
+                self.connected = True
+                self.last_error = ""
+                logger.info("Connected to MongoDB database '%s'", settings.mongodb_database)
+                return
+            except PyMongoError as exc:
+                self.connected = False
+                self.last_error = str(exc)
+                if attempt == 0 and "resolution lifetime" in str(exc).lower():
+                    continue
+                logger.warning("MongoDB unavailable (%s); running with graceful fallback.", exc)
+                return
 
     async def _ensure_indexes(self) -> None:
         if self.db is None:

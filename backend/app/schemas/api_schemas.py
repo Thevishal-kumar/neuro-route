@@ -50,6 +50,25 @@ class ComplexityResult(BaseModel):
 class RejectedAlternative(BaseModel):
     model: str
     reason: str
+    decision_label: str = "Ranked lower"
+
+
+class CandidateEvaluationSchema(BaseModel):
+    candidate_id: str
+    label: str
+    category: str = "model"
+    model: str
+    role: str
+    eligible: bool
+    meets_requirements: bool
+    suitability_score: Optional[float] = None
+    is_suitability_heuristic: bool = True
+    decision_label: str
+    reasons: List[str] = Field(default_factory=list)
+    score_breakdown: Dict[str, Any] = Field(default_factory=dict)
+    estimated_latency_ms: Optional[float] = None
+    estimated_cost_per_1k_usd: Optional[float] = None
+    is_estimate: bool = True
 
 
 class RoutingPlan(BaseModel):
@@ -62,7 +81,11 @@ class RoutingPlan(BaseModel):
     multimodal_required: bool
     reasons: List[str] = Field(default_factory=list)
     models_considered: List[Dict[str, Any]] = Field(default_factory=list)
+    candidate_evaluations: List[CandidateEvaluationSchema] = Field(default_factory=list)
     decision_tree: List[Dict[str, Any]] = Field(default_factory=list)
+    decision_breakdown: List[Dict[str, Any]] = Field(default_factory=list)
+    selected_pathway_summary: List[str] = Field(default_factory=list)
+    rejection_explanations: List[Dict[str, Any]] = Field(default_factory=list)
     rejected_alternatives: List[RejectedAlternative]
     explanation: str
     policy_factors: Dict[str, Any] = Field(default_factory=dict)

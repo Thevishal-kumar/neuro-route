@@ -319,3 +319,60 @@ def test_enhanced_tools_security_and_upload_validation():
         assert blocked.status_code == 200
         assert blocked.json()["termination_reason"] == "blocked_prompt_injection"
         client.put("/api/v1/config", json={"block_prompt_injection": False})
+
+
+def test_routing_candidate_ranking_policies_constraints_unavailability_and_persistence():
+    est = HybridComplexityEstimator()
+    router = AdaptiveRoutingPolicyEngine()
+    settings = get_settings()
+
+    # 1. Candidate ranking on EASY query under balanced policy
+    easy = est.estimate("What is Python?")
+    p_easy = router.plan(easy, policy_preset="balanced")
+    by_role = {c.role: c for c in p_easy.candidate_evaluations}
+    assert by_role["FAST_MODEL"].decision_label == "Selected"
+    assert by_role["ADVANCED_MODEL"].decision_label == "Ranked lower"
+    assert by_role["RETRIEVAL_AUGMENTED"].decision_label == "Not required"
+    assert by_role["TOOL_AUGMENTED"].decision_label == "Not required"
+    assert by_role["VERIFICATION_MODEL"].decision_label == "Not required"
+    assert by_role["FAST_MODEL"].suitability_score > by_role["ADVANCED_MODEL"].suitability_score
+
+    # 2. Policy change: same EASY query under quality_priority promotes ADVANCED_MODEL + Verification
+    p_qual = router.plan(easy, policy_preset="quality_priority")
+    qual_roles = {c.role: c for c in p_qual.candidate_evaluations}
+    assert p_qual.selected_model == settings.groq_advanced_model
+    assert qual_roles["ADVANCED_MODEL"].decision_label == "Selected"
+    assert qual_roles["FAST_MODEL"].decision_label == "Ranked lower"
+    assert qual_roles["VERIFICATION_MODEL"].decision_label == "Selected"
+
+    # 3. Budget constraint marks ADVANCED_MODEL Ineligible and downgrades COMPLEX query to FAST_MODEL
+    comp = est.estimate("Design a scalable multi-tenant SaaS backend with caching and isolation.")
+    p_tight = router.plan(comp, budget=BudgetConfig(max_cost_usd=0.001))
+    tight_roles = {c.role: c for c in p_tight.candidate_evaluations}
+    assert p_tight.selected_model == settings.groq_fast_model
+    assert tight_roles["ADVANCED_MODEL"].decision_label == "Ineligible"
+    assert tight_roles["ADVANCED_MODEL"].eligible is False
+
+    # 4. Model unavailability skips FAST_MODEL as Unavailable and falls back to ADVANCED_MODEL
+    p_unavail = router.plan(easy, unavailable_models=[settings.groq_fast_model])
+    unavail_roles = {c.role: c for c in p_unavail.candidate_evaluations}
+    assert unavail_roles["FAST_MODEL"].decision_label == "Unavailable"
+    assert unavail_roles["FAST_MODEL"].eligible is False
+    assert p_unavail.selected_model == settings.groq_advanced_model
+
+    # 5. End-to-end escalation persistence includes candidate evaluations and 10-step breakdown
+    with TestClient(app) as client:
+        resp = client.post(
+            "/api/v1/query",
+            json={"query": "What is Python?", "force_low_confidence_demo": True},
+        )
+        assert resp.status_code == 200
+        data = resp.json()
+        assert len(data["routing_plan"]["candidate_evaluations"]) >= 5
+        assert len(data["routing_plan"]["decision_breakdown"]) == 10
+        assert data["escalation_history"][0]["improved"] is True
+
+        detail = client.get(f"/api/v1/executions/{data['execution_id']}").json()
+        assert len(detail["routing"]["candidate_evaluations"]) >= 5
+        assert len(detail["routing"]["decision_breakdown"]) == 10
+        assert len(detail["escalations"]) == 1

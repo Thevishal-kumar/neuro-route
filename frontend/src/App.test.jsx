@@ -100,28 +100,93 @@ describe('NeuroRoute Frontend Pages', () => {
     expect(screen.getByText('What is Python?')).toBeInTheDocument();
   });
 
-  it('renders RoutingIntelligencePage explanation and rejected models', () => {
+  it('renders RoutingIntelligencePage candidate comparison, decision labels, and benchmark comparison', () => {
     render(
       <RoutingIntelligencePage
         result={{
-          complexity: { complexity_level: 'EASY', complexity_score: 22 },
+          execution_id: 'exec_test_1',
+          query: 'What is Python?',
+          total_latency_ms: 420,
+          total_tokens: 180,
+          estimated_cost_usd: 0.00001,
+          termination_reason: 'confidence_accepted',
+          is_live_inference: true,
+          complexity: {
+            complexity_level: 'EASY',
+            complexity_score: 22,
+            reasoning_requirements: ['direct_recall'],
+          },
           routing_plan: {
             selected_model: 'openai/gpt-oss-20b',
             explanation: 'Selected FAST_MODEL for EASY query.',
             reasons: ['Low complexity fits FAST_MODEL.'],
-            models_considered: [
-              { model: 'openai/gpt-oss-20b', role: 'FAST_MODEL', status: 'SELECTED', reason: 'Matched EASY' },
-              { model: 'openai/gpt-oss-120b', role: 'ADVANCED_MODEL', status: 'REJECTED', reason: 'Overkill' },
+            retrieval_required: false,
+            tool_required: false,
+            verification_required: false,
+            candidate_evaluations: [
+              {
+                candidate_id: 'model_fast_model',
+                label: 'openai/gpt-oss-20b',
+                category: 'model',
+                model: 'openai/gpt-oss-20b',
+                role: 'FAST_MODEL',
+                eligible: true,
+                meets_requirements: true,
+                suitability_score: 90,
+                decision_label: 'Selected',
+                reasons: ['Complexity was EASY (22/100); Fast Model matched requirements.'],
+                estimated_latency_ms: 220,
+                estimated_cost_per_1k_usd: 0.00005,
+              },
+              {
+                candidate_id: 'model_advanced_model',
+                label: 'openai/gpt-oss-120b',
+                category: 'model',
+                model: 'openai/gpt-oss-120b',
+                role: 'ADVANCED_MODEL',
+                eligible: true,
+                meets_requirements: true,
+                suitability_score: 62,
+                decision_label: 'Ranked lower',
+                reasons: ['Overkill'],
+                estimated_latency_ms: 620,
+                estimated_cost_per_1k_usd: 0.00059,
+              },
+              {
+                candidate_id: 'pathway_rag',
+                label: 'RAG + openai/gpt-oss-20b',
+                category: 'pathway',
+                model: 'openai/gpt-oss-20b',
+                role: 'RETRIEVAL_AUGMENTED',
+                eligible: true,
+                meets_requirements: false,
+                suitability_score: 20,
+                decision_label: 'Not required',
+                reasons: ['No external retrieval needed.'],
+              },
             ],
             decision_tree: [{ step: 1, rule: 'complexity_check', condition: 'EASY', evaluated_value: 22, threshold: 35, outcome: 'FAST_MODEL' }],
-            policy_factors: { complexity_level: 'EASY' },
+            policy_factors: { complexity_level: 'EASY', policy_preset: 'balanced', budget_max_cost_usd: 0.1, budget_max_tokens: 6000, budget_max_time_ms: 15000 },
           },
         }}
         decisions={[]}
+        benchmarks={[{
+          benchmark_id: 'bench_test',
+          summary_json: {
+            mode: 'live_groq',
+            config_snapshot: { baseline_model: 'openai/gpt-oss-120b' },
+            per_prompt: [{ query: 'What is Python?', selected_model: 'openai/gpt-oss-20b', baseline_latency_ms: 900, neuroroute_latency_ms: 420, baseline_tokens: 300, neuroroute_tokens: 180, baseline_quality: 85, neuroroute_quality: 84 }],
+          },
+        }]}
         theme="dark"
       />
     );
+    expect(screen.getByText('1. Query Understanding')).toBeInTheDocument();
+    expect(screen.getByText('2. Candidate Comparison')).toBeInTheDocument();
     expect(screen.getAllByText('openai/gpt-oss-20b').length).toBeGreaterThan(0);
-    expect(screen.getByText('Overkill')).toBeInTheDocument();
+    expect(screen.getAllByText('Ranked lower').length).toBeGreaterThan(0);
+    expect(screen.getAllByText('Not required').length).toBeGreaterThan(0);
+    expect(screen.getByText(/Overkill/)).toBeInTheDocument();
+    expect(screen.getByText(/Baseline \(openai\/gpt-oss-120b\):/)).toBeInTheDocument();
   });
 });
